@@ -1,0 +1,52 @@
+{
+  "name": "data-structure-animator",
+  "displayName": "DS Visuals",
+  "description": "Visualize data structures and algorithms in a dedicated editor tab.",
+  "version": "0.0.6",
+  "publisher": "debug-animator",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onDebug",
+    "onCommand:dsVisual.open",
+    "onCommand:dsVisual.openSelection"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "dataStructureAnimator.open",
+        "title": "Data Structure Animator: Open Visualizer"
+      },
+      {
+        "command": "dataStructureAnimator.openSelection",
+        "title": "Data Structure Animator: Visualize Selection"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "dataStructureAnimator.openSelection",
+          "when": "editorHasSelection",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.0",
+    "typescript": "^5.8.3"
+  }
+}

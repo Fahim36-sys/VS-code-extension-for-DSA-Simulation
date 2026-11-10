@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'unsafe-inline';">
+    <title>Data Structure Animator — UI Preview</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #080e19;
+        --panel: #0c1523;
+        --panel-raised: #111f31;
+        --border: #1d3448;
+        --muted: #8ca4b9;
+        --text: #e3f2ff;
+        --accent: #45e6d0;
+        --accent-strong: #20b9d1;
+        --green: #66e6a3;
+        --orange: #ffbf69;
+        --red: #ff7285;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      html {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      body {
+        width: 100%;
+        height: 100%;
+        min-width: 320px;
+        min-height: 0;
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        background-image: linear-gradient(135deg, #0b1422 0%, #080e19 55%, #10172a 100%);
+        color: var(--text);
+        font-size: 13px;
+      }
+
+      button, select { font: inherit; }
+      button { color: inherit; }
+
+      .app {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: 52px minmax(0, 1fr) 70px;
+        overflow: hidden;
+      }
+
+      .topbar, .transport {
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+      }
+
+      .topbar { gap: 20px; padding: 0 20px; }
+      .brand { display: flex; align-items: center; gap: 10px; min-width: 220px; }
+      .brand-mark {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        place-items: center;
+        border: 1px solid #236175;
+        border-radius: 7px;
+        background: #102b3b;
+        color: var(--accent);
+        font-size: 16px;
+      }
+      .brand-name { font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+      .separator { width: 1px; height: 24px; background: var(--border); }
+      .breadcrumb { color: var(--muted); }
+      .breadcrumb strong { color: var(--text); font-weight: 500; }
+      .language {
+        margin-left: auto;
+        padding: 6px 9px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--panel-raised);
+        color: var(--text);
+      }
+      .structure-select {
+        max-width: 220px;
+        padding: 6px 9px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--panel-raised);
+        color: var(--text);
+      }
+      .icon-button, .control-button {
+        display: inline-grid;
+        min-width: 32px;
+        height: 32px;
+        place-items: center;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        cursor: pointer;
+      }
+      button:hover { background: #16283a; }
+      button:focus-visible, select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .help { color: var(--muted); font-size: 17px; }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr) 260px;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .sidebar, .inspector {
+        min-width: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        background: var(--panel);
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+      }
+      .sidebar { border-right: 1px solid var(--border); }
+      .inspector { border-left: 1px solid var(--border); }
+      .section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        padding: 0 14px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+      }
+      .step-count { color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: 0; }
+
+      .trace-list { margin: 0; padding: 0 8px 14px; list-style: none; }
+      .trace-item {
+        position: relative;
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 8px;
+        align-items: start;
+        width: 100%;
+        padding: 10px 8px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+      }
+      .trace-item[aria-current="step"] { background: #102536; }
+      .trace-item[aria-current="step"]::before {
+        position: absolute;
+        top: 5px;
+        bottom: 5px;
+        left: 0;
+        width: 2px;
+        border-radius: 2px;
+        background: var(--accent-strong);
+        content: "";
+      }
+      .trace-icon {
+        display: grid;
+        width: 20px;
+        height: 20px;
+        place-items: center;
+        border-radius: 50%;
+        background: #343434;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .trace-item.done .trace-icon { color: var(--green); }
+      .trace-item[aria-current="step"] .trace-icon { background: #102b3b; color: var(--accent); }
+      .trace-label { display: block; margin: 2px 0 4px; font-size: 12px; }
+      .trace-detail { color: var(--muted); font-size: 11px; line-height: 1.4; }
+
+      .main {
+        display: grid;
+        grid-template-rows: 48px minmax(0, 1fr) auto;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0 24px 20px;
+      }
+      .canvas-toolbar { display: flex; align-items: center; gap: 8px; }
+      .view-tab {
+        padding: 6px 2px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .view-tab.active { border-bottom-color: var(--accent-strong); color: var(--text); }
+      .toolbar-spacer { flex: 1; }
+      .view-caption { color: var(--muted); font-size: 11px; }
+
+      .canvas {
+        display: grid;
+        min-width: 0;
+        min-height: 0;
+        place-items: center;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background-color: #0a1320;
+        background-image: radial-gradient(#254054 0.65px, transparent .65px);
+        background-size: 22px 22px;
+      }
+      [hidden] { display: none !important; }
+      .code-canvas {
+        display: block;
+        padding: 18px;
+        overflow: auto;
+        background: #0c1523;
+      }
+      .code-canvas pre {
+        margin: 0;
+        color: #d4d4d4;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .source-line { display: block; min-height: 1.65em; }
+      .source-line::before {
+        display: inline-block;
+        width: 42px;
+        padding-right: 14px;
+        color: #858585;
+        content: attr(data-line);
+        text-align: right;
+        user-select: none;
+      }
+      .source-line.active { background: #183541; }
+      .array-view { width: min(660px, 90%); padding: 25px 0; }
+      .array-title { margin-bottom: 40px; color: var(--muted); font-size: 12px; text-align: center; }
+      .array-row { display: flex; justify-content: center; gap: 10px; }
+      .array-row.stack-mode {
+        max-height: min(65vh, 560px);
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        overflow-y: auto;
+        padding: 18px 10px;
+      }
+      .stack-mode .cell-wrap { gap: 5px; }
+      .stack-mode .pointer { position: static; }
+      .stack-mode .cell { width: clamp(110px, 35vw, 230px); height: 42px; }
+      .cell-wrap {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        gap: 9px;
+        transform: translate3d(0, 0, 0);
+        transition: transform 320ms cubic-bezier(.2, .75, .25, 1);
+      }
+      .cell-wrap.moving { z-index: 1; will-change: transform; }
+      .cell {
+        display: grid;
+        width: clamp(42px, 6vw, 58px);
+        height: clamp(48px, 6vw, 62px);
+        place-items: center;
+        border: 1px solid #29475c;
+        border-radius: 7px;
+        background: #101f30;
+        color: #e3f2ff;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 18px;
+        transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+      }
+      .cell-wrap.active .cell { border-color: var(--accent); background: #123242; color: #c9fff7; }
+      .cell-wrap.pointer-i .cell { border-color: var(--accent); background: #123242; color: #c9fff7; }
+      .cell-wrap.pointer-j .cell { border-color: var(--orange); background: #362b22; color: #ffe0aa; }
+      .cell-wrap.sorted .cell { border-color: #287759; background: #102c2d; color: #9af4c0; }
+      .index-label { color: #7490a7; font-family: ui-monospace, monospace; font-size: 10px; }
+      .pointer {
+        position: absolute;
+        top: -25px;
+        color: var(--accent);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .06em;
+      }
+      .pointer.secondary { color: var(--orange); }
+
+      .explanation {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 16px;
+        padding: 15px 16px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--panel);
+      }
+      .explanation-icon {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        place-items: center;
+        border-radius: 6px;
+        background: #102b3b;
+        color: var(--accent);
+      }
+      .explanation h2 { margin: 0 0 5px; font-size: 12px; font-weight: 600; }
+      .explanation p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      code {
+        padding: 1px 4px;
+        border-radius: 3px;
+        background: #16283a;
+        color: #ffd18b;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: .95em;
+      }
+
+      .inspector-content { padding: 0 14px 18px; }
+      .inspector-block { padding: 13px 0; border-top: 1px solid var(--border); }
+      .inspector-label {
+        margin-bottom: 9px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+      }
+      .variable-row { display: flex; justify-content: space-between; padding: 5px 0; font-family: ui-monospace, monospace; font-size: 12px; }
+      .variable-name { color: #70d9ed; }
+      .variable-value { color: #ffbd94; }
+      .complexity-row { display: flex; justify-content: space-between; padding: 4px 0; color: var(--muted); font-size: 11px; }
+      .complexity-row code { color: var(--text); }
+      .legend-item { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--muted); font-size: 11px; }
+      .legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+      .legend-dot.compare { background: var(--orange); }
+      .legend-dot.sorted { background: var(--green); }
+
+      .transport {
+        min-width: 0;
+        overflow: hidden;
+        gap: 16px;
+        padding: 0 20px;
+        border-top: 1px solid var(--border);
+        border-bottom: 0;
+      }
+      .transport-group { display: flex; align-items: center; gap: 4px; }
+      .control-button { width: 34px; font-size: 14px; }
+      .control-button.primary { background: var(--accent-strong); color: #fff; }
+      .control-button.primary:hover { background: #4da2ff; }
+      .control-button:disabled { color: #666; cursor: default; }
+      .progress-area { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 100px; }
+      .progress-label { min-width: 48px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+      input[type="range"] { width: 100%; accent-color: var(--accent-strong); cursor: pointer; }
+      .speed-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+      .speed-control select {
+        padding: 5px 7px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--panel-raised);
+        color: var(--text);
+      }
+      .status { min-width: 100px; color: var(--green); font-size: 11px; text-align: right; }
+      .no-debug-state { display: none; color: var(--muted); font-size: 14px; }
+      .app.no-debug .workspace { grid-template-columns: minmax(0, 1fr); }
+      .app.no-debug { grid-template-rows: 52px minmax(0, 1fr) 0; }
+      .app.no-debug .sidebar, .app.no-debug .inspector,
+      .app.no-debug .transport { display: none; }
+      .app.no-debug .main {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr);
+        place-items: center;
+        padding: 24px;
+      }
+      .app.no-debug .main > :not(#no-debug-state) { display: none; }
+      .app.no-debug #no-debug-state { display: block; }
+      .app.no-debug .topbar .separator,
+      .app.no-debug .topbar .breadcrumb,
+      .app.no-debug .topbar .language,
+      .app.no-debug .topbar .structure-select,
+      .app.no-debug .topbar .help { display: none; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          scroll-behavior: auto !important;
+          transition-duration: .01ms !important;
+          animation-duration: .01ms !important;
+          animation-iteration-count: 1 !important;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .workspace { grid-template-columns: 200px minmax(0, 1fr); }
+        .inspector { display: none; }
+        .main { padding-right: 18px; padding-left: 18px; }
+        .brand { min-width: auto; }
+        .structure-select { max-width: 150px; }
+      }
+      @media (max-width: 620px) {
+        .app { grid-template-rows: 48px minmax(0, 1fr) 82px; }
+        .app.no-debug { grid-template-rows: 48px minmax(0, 1fr) 0; }
+        .topbar { gap: 10px; padding: 0 12px; }
+        .brand-name, .separator, .breadcrumb, .help { display: none; }
+        .workspace { grid-template-columns: 1fr; }
+        .sidebar { display: none; }
+        .main { grid-template-rows: 44px minmax(0, 1fr) auto; padding: 0 12px 10px; }
+        .explanation { margin-top: 8px; padding: 10px; }
+        .transport { flex-wrap: wrap; gap: 4px 8px; padding: 5px 12px; }
+        .progress-area { order: 2; flex-basis: 100%; min-height: 20px; }
+        .status { display: none; }
+        .array-row { gap: 5px; }
+        .cell { width: 39px; height: 48px; }
+        .stack-mode .cell { width: min(70vw, 220px); height: 40px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">⌁</span>
+          <span class="brand-name">Data Structure Animator</span>
+        </div>
+        <span class="separator" aria-hidden="true"></span>
+        <div class="breadcrumb">Visualizer <span aria-hidden="true">/</span> <strong>Bubble sort</strong></div>
+        <select class="language" aria-label="Code language">
+          <option>JavaScript</option>
+          <option>Python</option>
+          <option>C++</option>
+        </select>
+        <select class="structure-select" id="structure-select" aria-label="Select data structure" hidden></select>
+        <button class="icon-button help" type="button" aria-label="Help">?</button>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar" aria-label="Animation trace">
+          <div class="section-heading">Execution trace <span class="step-count" id="step-count">Step 1 of 7</span></div>
+          <ol class="trace-list" id="trace-list"></ol>
+        </aside>
+
+        <main class="main">
+          <div class="no-debug-state" id="no-debug-state" role="status">No debugging detected</div>
+          <div class="canvas-toolbar">
+            <button class="view-tab active" data-view="visualization" type="button">Visualization</button>
+            <button class="view-tab" data-view="code" type="button">Code</button>
+            <span class="toolbar-spacer"></span>
+            <span class="view-caption">Array · 6 items</span>
+          </div>
+          <section class="canvas" id="visualization-canvas" aria-label="Array visualization">
+            <div class="array-view">
+              <div class="array-title" id="array-title">Compare adjacent values and move the larger value right</div>
+              <div class="array-row" id="array-row"></div>
+            </div>
+          </section>
+          <section class="canvas code-canvas" id="code-canvas" aria-label="Selected source code" hidden>
+            <pre><code id="source-code"></code></pre>
+          </section>
+          <section class="explanation" aria-live="polite">
+            <div class="explanation-icon" aria-hidden="true">↔</div>
+            <div>
+              <h2 id="explanation-title">Compare the first pair</h2>
+              <p id="explanation-text"></p>
+            </div>
+          </section>
+        </main>
+
+        <aside class="inspector" aria-label="State inspector">
+          <div class="section-heading">State inspector</div>
+          <div class="inspector-content">
+            <section class="inspector-block">
+              <div class="inspector-label">Current values</div>
+              <div id="variables">
+                <div class="variable-row"><span class="variable-name">i</span><span class="variable-value">0</span></div>
+                <div class="variable-row"><span class="variable-name">j</span><span class="variable-value">0</span></div>
+                <div class="variable-row"><span class="variable-name">swapped</span><span class="variable-value">false</span></div>
+              </div>
+            </section>
+            <section class="inspector-block">
+              <div class="inspector-label">Algorithm</div>
+              <div class="complexity-row"><span>Time · average</span><code>O(n²)</code></div>
+              <div class="complexity-row"><span>Time · worst</span><code>O(n²)</code></div>
+              <div class="complexity-row"><span>Space</span><code>O(1)</code></div>
+            </section>
+            <section class="inspector-block">
+              <div class="inspector-label">Legend</div>
+              <div class="legend-item"><span class="legend-dot"></span>Current element</div>
+              <div class="legend-item"><span class="legend-dot compare"></span>Compared element</div>
+              <div class="legend-item"><span class="legend-dot sorted"></span>Sorted element</div>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="transport" aria-label="Animation controls">
+        <div class="transport-group">
+          <button class="control-button" id="restart" type="button" aria-label="Restart" title="Restart">↺</button>
+          <button class="control-button" id="previous" type="button" aria-label="Previous step" title="Previous step">⏮</button>
+          <button class="control-button primary" id="play" type="button" aria-label="Play" title="Play">▶</button>
+          <button class="control-button" id="next" type="button" aria-label="Next step" title="Next step">⏭</button>
+        </div>
+        <div class="progress-area">
+          <span class="progress-label" id="progress-label">1 / 7</span>
+          <input id="progress" type="range" min="0" max="6" value="0" aria-label="Animation step">
+        </div>
+        <label class="speed-control">Speed
+          <select id="speed">
+            <option value="1400">0.5×</option>
+            <option value="800" selected>1×</option>
+            <option value="400">2×</option>
+          </select>
+        </label>
+        <span class="status" id="status" role="status">Ready to play</span>
+      </footer>
+    </div>
+
+    <script nonce="__NONCE__">
+      const traceList = document.getElementById("trace-list");
+      const row = document.getElementById("array-row");
+      const progress = document.getElementById("progress");
+      const playButton = document.getElementById("play");
+      const status = document.getElementById("status");
+      const structureSelect = document.getElementById("structure-select");
+      const structureHistories = new Map();
+      const latestStructures = new Map();
+      let selectedStructureId = null;
+      let frames = [];
+      let traceLabels = [];
+      let current = 0;
+      let timer = null;
+      let isDebugTrace = false;
+      let isStackTrace = false;
+      let isPlaying = false;
+      let vscodeApi = null;
+      let sourceCode = "";
+      let sourceStartLine = 1;
+      let activeSourceLine = null;
+
+      function renderSource() {
+        const code = document.getElementById("source-code");
+        code.replaceChildren();
+        sourceCode.split("\n").forEach((text, index) => {
+          const line = document.createElement("span");
+          const lineNumber = sourceStartLine + index;
+          line.className = "source-line" + (lineNumber === activeSourceLine ? " active" : "");
+          line.dataset.line = lineNumber;
+          line.textContent = text || " ";
+          code.append(line);
+        });
+      }
+
+      function renderEmpty(message) {
+        document.querySelector(".app").classList.add("no-debug");
+        document.getElementById("no-debug-state").textContent = message;
+        status.textContent = message;
+        row.replaceChildren();
+        traceList.replaceChildren();
+        structureSelect.replaceChildren();
+        structureSelect.hidden = true;
+        document.getElementById("step-count").textContent = "";
+        document.getElementById("progress-label").textContent = "";
+        progress.value = 0;
+        progress.max = 0;
+        document.getElementById("restart").disabled = true;
+        document.getElementById("previous").disabled = true;
+        playButton.disabled = true;
+        document.getElementById("next").disabled = true;
+      }
+
+      function render() {
+        if (!frames.length) {
+          renderEmpty(status.textContent || "No debugging detected");
+          return;
+        }
+        document.querySelector(".app").classList.remove("no-debug");
+        const frame = frames[current];
+        row.classList.toggle("stack-mode", isStackTrace);
+        const existing = new Map(Array.from(row.children).map((node) => [node.dataset.key, node]));
+        const previousPositions = new Map();
+        existing.forEach((node, key) => {
+          previousPositions.set(key, node.getBoundingClientRect());
+        });
+        const occurrences = new Map();
+        const nextNodes = [];
+
+        frame.values.forEach((value, index) => {
+          const valueKey = String(value);
+          const occurrence = occurrences.get(valueKey) ?? 0;
+          occurrences.set(valueKey, occurrence + 1);
+          const key = valueKey + ":" + occurrence;
+          let wrap = existing.get(key);
+          const isNew = !wrap;
+          if (!wrap) {
+            wrap = document.createElement("div");
+            wrap.className = "cell-wrap";
+            wrap.dataset.key = key;
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            const label = document.createElement("span");
+            label.className = "index-label";
+            wrap.append(cell, label);
+          }
+          const isActive = isStackTrace ? index === 0 : index === frame.i || index === frame.j;
+          wrap.classList.toggle("active", isActive);
+          wrap.classList.toggle("pointer-i", !isStackTrace && index === frame.i);
+          wrap.classList.toggle("pointer-j", !isStackTrace && index === frame.j);
+          wrap.classList.toggle("sorted", !isStackTrace && frame.done.includes(index));
+          let pointer = wrap.querySelector(".pointer");
+          if (pointer && !isActive) pointer.remove();
+          if (isActive && !pointer) {
+            pointer = document.createElement("span");
+            wrap.prepend(pointer);
+          }
+          if (pointer) {
+            pointer.className = !isStackTrace && index === frame.j ? "pointer secondary" : "pointer";
+            pointer.textContent = isStackTrace ? "TOP" : index === frame.j ? "j" : "i";
+          }
+          wrap.querySelector(".cell").textContent = value;
+          const label = wrap.querySelector(".index-label");
+          label.textContent = isStackTrace
+            ? index === frame.values.length - 1 ? "bottom" : ""
+            : index;
+          nextNodes.push({ key, node: wrap, isNew });
+        });
+        nextNodes.forEach(({ node }) => row.append(node));
+        const retainedNodes = new Set(nextNodes.map(({ node }) => node));
+        Array.from(row.children).forEach((node) => {
+          if (!retainedNodes.has(node)) node.remove();
+        });
+        const moves = nextNodes
+          .filter(({ key, isNew }) => !isNew && previousPositions.has(key))
+          .map(({ key, node }) => {
+            const previous = previousPositions.get(key);
+            const currentPosition = node.getBoundingClientRect();
+            return {
+              node,
+              x: isStackTrace ? 0 : previous.left - currentPosition.left,
+              y: previous.top - currentPosition.top,
+            };
+          })
+          .filter(({ x, y }) => Math.abs(x) > 1 || Math.abs(y) > 1);
+        moves.forEach(({ node, x, y }) => {
+          node.classList.add("moving");
+          node.style.transition = "none";
+          node.style.transform = "translate3d(" + x + "px, " + y + "px, 0)";
+        });
+        if (moves.length) {
+          row.offsetWidth;
+          requestAnimationFrame(() => {
+            moves.forEach(({ node }) => {
+              node.style.transition = "";
+              node.style.transform = "";
+              node.addEventListener("transitionend", () => node.classList.remove("moving"), { once: true });
+            });
+          });
+        }
+
+        traceList.replaceChildren();
+        traceLabels.forEach(([label, detail], index) => {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "trace-item" + (index < current ? " done" : "");
+          if (index === current) button.setAttribute("aria-current", "step");
+          button.innerHTML = '<span class="trace-icon">' + (index < current ? "✓" : index + 1) + '</span><span><span class="trace-label"></span><span class="trace-detail"></span></span>';
+          button.querySelector(".trace-label").textContent = label;
+          button.querySelector(".trace-detail").textContent = detail;
+          button.addEventListener("click", () => { pause(); current = index; render(); });
+          item.append(button);
+          traceList.append(item);
+        });
+
+        document.getElementById("step-count").textContent = "Step " + (current + 1) + " of " + frames.length;
+        document.getElementById("progress-label").textContent = (current + 1) + " / " + frames.length;
+        progress.value = current;
+        progress.max = Math.max(0, frames.length - 1);
+        const variables = document.getElementById("variables");
+        variables.replaceChildren();
+        const variableValues = frame.variables ?? { i: frame.i ?? "—", j: frame.j ?? "—", swapped: frame.swapped };
+        Object.entries(variableValues).forEach(([name, value]) => {
+          const entry = document.createElement("div");
+          entry.className = "variable-row";
+          const key = document.createElement("span");
+          key.className = "variable-name";
+          key.textContent = name;
+          const content = document.createElement("span");
+          content.className = "variable-value";
+          content.textContent = String(value);
+          entry.append(key, content);
+          variables.append(entry);
+        });
+        document.getElementById("explanation-title").textContent = frame.title;
+        document.getElementById("explanation-text").innerHTML = frame.text;
+        document.getElementById("array-title").textContent = isStackTrace
+          ? frame.values.length ? "C++ std::stack · top: " + frame.values[0] : "C++ std::stack · empty"
+          : isDebugTrace
+            ? "Live debugger snapshot · " + (frame.sourceName ?? "paused")
+            : "Compare adjacent values and move the larger value right";
+        document.querySelector(".view-caption").textContent = isDebugTrace
+          ? (isStackTrace ? "Stack · " : "") + frame.variableName + " · " + frame.values.length + " items"
+          : "Array · 6 items";
+        document.querySelector(".breadcrumb strong").textContent = isStackTrace ? "C++ Stack" : "Bubble sort";
+        document.getElementById("visualization-canvas").setAttribute(
+          "aria-label",
+          isStackTrace ? "Stack visualization" : "Array visualization",
+        );
+        document.querySelector(".explanation-icon").textContent = isStackTrace ? "↓" : "↔";
+        document.getElementById("restart").disabled = false;
+        document.getElementById("previous").disabled = current === 0;
+        playButton.disabled = false;
+        document.getElementById("next").disabled = isDebugTrace ? isPlaying : current === frames.length - 1;
+      }
+
+      function pause() {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          window.clearInterval(timer);
+        }
+        timer = null;
+        isPlaying = false;
+        playButton.textContent = "▶";
+        playButton.setAttribute("aria-label", "Play");
+        status.textContent = "Paused";
+      }
+
+      function advance() {
+        if (current >= frames.length - 1) {
+          pause();
+          status.textContent = "Animation complete";
+          return;
+        }
+        current += 1;
+        render();
+      }
+
+      function requestDebugStep() {
+        if (!isPlaying) return;
+        status.textContent = "Stepping debugger";
+        vscodeApi.postMessage({ type: "step" });
+      }
+
+      function play() {
+        if (timer !== null) { pause(); return; }
+        isPlaying = true;
+        if (current === frames.length - 1) current = 0;
+        playButton.textContent = "Ⅱ";
+        playButton.setAttribute("aria-label", "Pause");
+        render();
+        if (isDebugTrace) {
+          requestDebugStep();
+        } else {
+          status.textContent = "Playing sample animation";
+          timer = window.setInterval(advance, Number(document.getElementById("speed").value));
+        }
+      }
+
+      function stackOperation(previous, next) {
+        if (!previous) return "Stack snapshot";
+        if (next.length === previous.length + 1 &&
+            JSON.stringify(next.slice(1)) === JSON.stringify(previous)) {
+          return "Push " + next[0];
+        }
+        if (previous.length === next.length + 1 &&
+            JSON.stringify(previous.slice(1)) === JSON.stringify(next)) {
+          return "Pop " + previous[0];
+        }
+        return "Stack updated";
+      }
+
+      function activateStructure(id) {
+        const structure = latestStructures.get(id);
+        const history = structureHistories.get(id);
+        if (!structure || !history) return;
+        selectedStructureId = id;
+        isDebugTrace = true;
+        isStackTrace = structure.kind === "stack";
+        frames = history.frames;
+        traceLabels = history.traceLabels;
+        current = frames.length - 1;
+        activeSourceLine = Number.isInteger(structure.line) ? structure.line : null;
+        renderSource();
+        render();
+        status.textContent = "Debugger paused · " + structure.variableName +
+          " (" + structure.values.length + (isStackTrace ? " stack items)" : " items)");
+      }
+
+      function receiveStructures(snapshot) {
+        latestStructures.clear();
+        const presentIds = new Set();
+        snapshot.structures.forEach((structure) => {
+          const id = structure.kind + ":" + structure.variableName;
+          presentIds.add(id);
+          latestStructures.set(id, structure);
+          let history = structureHistories.get(id);
+          if (!history) {
+            history = { frames: [], traceLabels: [] };
+            structureHistories.set(id, history);
+          }
+          const previous = history.frames[history.frames.length - 1];
+          const operation = structure.kind === "stack"
+            ? stackOperation(previous?.values, structure.values)
+            : "Array snapshot";
+          const frame = {
+            values: structure.values,
+            i: Number.isInteger(structure.variables?.i) ? structure.variables.i : null,
+            j: Number.isInteger(structure.variables?.j) ? structure.variables.j : null,
+            title: structure.kind === "stack" ? operation :
+              "Paused at " + structure.sourceName + (structure.line ? ":" + structure.line : ""),
+            text: structure.kind === "stack"
+              ? structure.values.length
+                ? "Live C++ stack snapshot. The top element is " + structure.values[0] + "."
+                : "Live C++ stack snapshot. The stack is empty."
+              : "Live debugger values. Use the step controls to advance execution; the array updates each time it pauses.",
+            swapped: false,
+            done: [],
+            variables: structure.variables ?? {},
+            variableName: structure.variableName,
+            sourceName: structure.sourceName,
+            line: structure.line
+          };
+          if (!previous || JSON.stringify(previous.values) !== JSON.stringify(frame.values) ||
+              previous.sourceName !== frame.sourceName || previous.line !== frame.line) {
+            history.frames.push(frame);
+            history.traceLabels.push([
+              operation,
+              structure.kind === "stack"
+                ? structure.values.length
+                  ? "Top → bottom: " + structure.values.join(", ")
+                  : "Stack is empty"
+                : structure.variableName + " = [" + structure.values.join(", ") + "]"
+            ]);
+            if (history.frames.length > 200) {
+              history.frames.shift();
+              history.traceLabels.shift();
+            }
+          }
+        });
+
+        for (const id of structureHistories.keys()) {
+          if (!presentIds.has(id)) structureHistories.delete(id);
+        }
+
+        const firstId = presentIds.values().next().value;
+        if (!presentIds.has(selectedStructureId)) selectedStructureId = firstId ?? null;
+
+        structureSelect.replaceChildren();
+        latestStructures.forEach((structure, id) => {
+          const option = document.createElement("option");
+          option.value = id;
+          option.textContent = (structure.kind === "stack" ? "Stack · " : "Array · ") +
+            structure.variableName + " (" + structure.values.length + ")";
+          structureSelect.append(option);
+        });
+        structureSelect.hidden = latestStructures.size < 2;
+        if (selectedStructureId) {
+          structureSelect.value = selectedStructureId;
+          activateStructure(selectedStructureId);
+        }
+      }
+
+      structureSelect.addEventListener("change", () => {
+        pause();
+        activateStructure(structureSelect.value);
+      });
+
+      document.getElementById("previous").addEventListener("click", () => {
+        pause();
+        current = Math.max(0, current - 1);
+        render();
+      });
+      document.getElementById("next").addEventListener("click", () => {
+        if (isDebugTrace) {
+          vscodeApi.postMessage({ type: "step" });
+          status.textContent = "Stepping debugger";
+        } else {
+          pause();
+          current = Math.min(frames.length - 1, current + 1);
+          render();
+        }
+      });
+      document.getElementById("restart").addEventListener("click", () => { pause(); current = 0; status.textContent = "Ready to play"; render(); });
+      playButton.addEventListener("click", play);
+      progress.addEventListener("input", () => { pause(); current = Number(progress.value); render(); });
+      document.getElementById("speed").addEventListener("change", () => {
+        if (timer !== null && !isDebugTrace) { pause(); play(); }
+      });
+      document.querySelectorAll(".view-tab").forEach((tab) => tab.addEventListener("click", () => {
+        document.querySelectorAll(".view-tab").forEach((item) => item.classList.remove("active"));
+        tab.classList.add("active");
+        const showCode = tab.dataset.view === "code";
+        document.getElementById("visualization-canvas").hidden = showCode;
+        document.getElementById("code-canvas").hidden = !showCode;
+      }));
+      if (typeof acquireVsCodeApi === "function") {
+        vscodeApi = acquireVsCodeApi();
+        vscodeApi.postMessage({ type: "ready" });
+        window.addEventListener("message", (event) => {
+          if (event.data.type === "structuresSnapshot") {
+            isDebugTrace = true;
+            receiveStructures(event.data);
+            if (isPlaying) {
+              timer = window.setTimeout(requestDebugStep, Number(document.getElementById("speed").value));
+            }
+            return;
+          }
+          if (event.data.type === "debugStatus") {
+            if (event.data.empty) {
+              pause();
+              structureHistories.clear();
+              latestStructures.clear();
+              selectedStructureId = null;
+              frames = [];
+              traceLabels = [];
+              isDebugTrace = false;
+              isStackTrace = false;
+              renderEmpty(event.data.status);
+            } else {
+              status.textContent = event.data.status;
+            }
+            return;
+          }
+          if (event.data.type !== "source") return;
+          const language = document.querySelector(".language");
+          const option = Array.from(language.options).find((item) => item.value === event.data.language);
+          if (option) language.value = event.data.language;
+          sourceCode = event.data.code;
+          sourceStartLine = event.data.startLine ?? 1;
+          renderSource();
+          document.querySelector(".view-caption").textContent = event.data.language + " · source";
+          vscodeApi.setState({ code: event.data.code, language: event.data.language });
+        });
+      }
+      renderSource();
+      renderEmpty("No debugging detected");
+    </script>
+  </body>
+</html>
