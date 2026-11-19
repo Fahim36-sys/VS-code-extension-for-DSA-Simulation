@@ -1,12 +1,11 @@
 # Data Structure Animator
 
 ## Planned and developed by Fahim Hasnat
-### Extension is under development
+### Extension is under development, release date expected mid January, 2027
 The extension opens the visualizer in a separate editor tab beside the current
 editor. To try it in VS Code:
 
-1. Run `npm install`.
-2. Run **Data Structure Animator: Open Visualizer** from the Command Palette,
+---Run **Data Structure Animator: Open Visualizer** from the Command Palette,
    or select source code and choose **Data Structure Animator: Visualize
    Selection** from the editor context menu.
 
@@ -17,11 +16,8 @@ view shows the selected code (or the full file when there is no selection) and
 highlights the current paused line when available. Without an active debug
 session, the visualizer shows a sample animation.
 
-C++ `std::stack` locals are detected separately when the debug adapter exposes
-their underlying indexed container. Stack snapshots are animated from top to
-bottom as execution advances. Bubble-sort `i` and `j` markers use distinct box
-colors.
 
+<<<<<<< HEAD
 Use the sample selector to switch between the binary-search and FIFO queue
 animations. The queue sample shows enqueue at the rear, dequeue at the front,
 and the changing front/rear pointers. Numeric C++ `std::queue` locals are also
@@ -40,3 +36,5 @@ The extension does not execute selected code. Runtime visualization currently
 depends on the debug adapter exposing indexed numeric array elements or the
 underlying indexed container of a C++ `std::stack` or `std::queue` in the
 current frame's Locals scope.
+=======
+>>>>>>> dbc1fec3261fab259191399ed1bf5a82758693b6
