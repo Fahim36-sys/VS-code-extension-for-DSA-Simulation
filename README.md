@@ -22,6 +22,12 @@ their underlying indexed container. Stack snapshots are animated from top to
 bottom as execution advances. Bubble-sort `i` and `j` markers use distinct box
 colors.
 
+Use the sample selector to switch between the binary-search and FIFO queue
+animations. The queue sample shows enqueue at the rear, dequeue at the front,
+and the changing front/rear pointers. Numeric C++ `std::queue` locals are also
+visualized front-to-rear when the debug adapter exposes their underlying
+indexed container.
+
 Array items glide to their updated positions between snapshots. Motion is
 limited to changed items and honors the operating system's reduced-motion
 setting; there are no continuous visual effects.
@@ -32,5 +38,5 @@ collapse side panels instead of causing the whole tab to overflow.
 
 The extension does not execute selected code. Runtime visualization currently
 depends on the debug adapter exposing indexed numeric array elements or the
-underlying indexed container of a C++ `std::stack` in the current frame's
-Locals scope.
+underlying indexed container of a C++ `std::stack` or `std::queue` in the
+current frame's Locals scope.

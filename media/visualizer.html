@@ -87,7 +87,7 @@
         background: var(--panel-raised);
         color: var(--text);
       }
-      .structure-select {
+      #sample-select, .structure-select {
         max-width: 220px;
         padding: 6px 9px;
         border: 1px solid var(--border);
@@ -255,6 +255,23 @@
         overflow-y: auto;
         padding: 18px 10px;
       }
+      .array-row.queue-mode { flex-wrap: wrap; gap: 16px; }
+      .queue-mode .cell-wrap.queue-entering { animation: queue-enqueue 280ms ease-out both; }
+      .queue-mode .pointer { position: static; }
+      .queue-mode .cell-wrap { gap: 5px; }
+      .queue-mode .cell { width: clamp(54px, 8vw, 72px); }
+      .queue-mode .pointer.secondary { color: var(--orange); }
+      .queue-mode .queue-empty {
+        padding: 12px 20px;
+        border: 1px dashed #527086;
+        border-radius: 7px;
+        color: var(--muted);
+        font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      @keyframes queue-enqueue {
+        from { opacity: .25; transform: scale(.72); }
+        to { opacity: 1; transform: scale(1); }
+      }
       .stack-mode .cell-wrap { gap: 5px; }
       .stack-mode .pointer { position: static; }
       .stack-mode .cell { width: clamp(110px, 35vw, 230px); height: 42px; }
@@ -283,6 +300,7 @@
       .cell-wrap.active .cell { border-color: var(--accent); background: #123242; color: #c9fff7; }
       .cell-wrap.pointer-i .cell { border-color: var(--accent); background: #123242; color: #c9fff7; }
       .cell-wrap.pointer-j .cell { border-color: var(--orange); background: #362b22; color: #ffe0aa; }
+      .cell-wrap.discarded .cell { opacity: .38; }
       .cell-wrap.sorted .cell { border-color: #287759; background: #102c2d; color: #9af4c0; }
       .index-label { color: #7490a7; font-family: ui-monospace, monospace; font-size: 10px; }
       .pointer {
@@ -294,6 +312,7 @@
         letter-spacing: .06em;
       }
       .pointer.secondary { color: var(--orange); }
+      .pointer.high { color: var(--green); }
 
       .explanation {
         display: grid;
@@ -419,6 +438,9 @@
         .array-row { gap: 5px; }
         .cell { width: 39px; height: 48px; }
         .stack-mode .cell { width: min(70vw, 220px); height: 40px; }
+        .queue-mode .cell { width: 44px; height: 44px; font-size: 15px; }
+        .queue-mode .cell-wrap { gap: 3px; }
+        .queue-mode .pointer { font-size: 9px; }
       }
     </style>
   </head>
@@ -430,11 +452,15 @@
           <span class="brand-name">Data Structure Animator</span>
         </div>
         <span class="separator" aria-hidden="true"></span>
-        <div class="breadcrumb">Visualizer <span aria-hidden="true">/</span> <strong>Bubble sort</strong></div>
+        <div class="breadcrumb">Visualizer <span aria-hidden="true">/</span> <strong>Binary search</strong></div>
         <select class="language" aria-label="Code language">
           <option>JavaScript</option>
           <option>Python</option>
           <option>C++</option>
+        </select>
+        <select id="sample-select" aria-label="Sample animation">
+          <option value="binary-search">Binary search sample</option>
+          <option value="queue">Queue sample</option>
         </select>
         <select class="structure-select" id="structure-select" aria-label="Select data structure" hidden></select>
         <button class="icon-button help" type="button" aria-label="Help">?</button>
@@ -456,7 +482,7 @@
           </div>
           <section class="canvas" id="visualization-canvas" aria-label="Array visualization">
             <div class="array-view">
-              <div class="array-title" id="array-title">Compare adjacent values and move the larger value right</div>
+              <div class="array-title" id="array-title">Search the sorted array for 9</div>
               <div class="array-row" id="array-row"></div>
             </div>
           </section>
@@ -485,15 +511,15 @@
             </section>
             <section class="inspector-block">
               <div class="inspector-label">Algorithm</div>
-              <div class="complexity-row"><span>Time · average</span><code>O(n²)</code></div>
-              <div class="complexity-row"><span>Time · worst</span><code>O(n²)</code></div>
+              <div class="complexity-row"><span>Time · average</span><code>O(log n)</code></div>
+              <div class="complexity-row"><span>Time · worst</span><code>O(log n)</code></div>
               <div class="complexity-row"><span>Space</span><code>O(1)</code></div>
             </section>
             <section class="inspector-block">
               <div class="inspector-label">Legend</div>
-              <div class="legend-item"><span class="legend-dot"></span>Current element</div>
-              <div class="legend-item"><span class="legend-dot compare"></span>Compared element</div>
-              <div class="legend-item"><span class="legend-dot sorted"></span>Sorted element</div>
+              <div class="legend-item"><span class="legend-dot"></span><span class="legend-text">Low bound</span></div>
+              <div class="legend-item"><span class="legend-dot compare"></span><span class="legend-text">Middle value</span></div>
+              <div class="legend-item"><span class="legend-dot sorted"></span><span class="legend-text">High bound</span></div>
             </section>
           </div>
         </aside>
@@ -527,6 +553,7 @@
       const progress = document.getElementById("progress");
       const playButton = document.getElementById("play");
       const status = document.getElementById("status");
+      const sampleSelect = document.getElementById("sample-select");
       const structureSelect = document.getElementById("structure-select");
       const structureHistories = new Map();
       const latestStructures = new Map();
@@ -537,11 +564,182 @@
       let timer = null;
       let isDebugTrace = false;
       let isStackTrace = false;
+      let isQueueTrace = false;
       let isPlaying = false;
       let vscodeApi = null;
       let sourceCode = "";
       let sourceStartLine = 1;
       let activeSourceLine = null;
+      const sampleCode = [
+        "const values = [1, 3, 5, 7, 9, 11, 13];",
+        "const target = 9;",
+        "let low = 0;",
+        "let high = values.length - 1;",
+        "",
+        "while (low <= high) {",
+        "  const mid = Math.floor((low + high) / 2);",
+        "  if (values[mid] === target) {",
+        "    break;",
+        "  } else if (values[mid] < target) {",
+        "    low = mid + 1;",
+        "  } else {",
+        "    high = mid - 1;",
+        "  }",
+        "}",
+      ].join("\n");
+      const queueSampleCode = [
+        "const queue = [];",
+        "",
+        "queue.push(10); // enqueue",
+        "queue.push(20); // enqueue",
+        "queue.push(30); // enqueue",
+        "queue.shift();  // dequeue 10",
+        "queue.push(40); // enqueue",
+        "queue.shift();  // dequeue 20",
+        "queue.shift();",
+        "queue.shift();",
+      ].join("\n");
+
+      function loadSample(statusMessage) {
+        const values = [1, 3, 5, 7, 9, 11, 13];
+        const target = 9;
+        frames = [];
+        traceLabels = [];
+        isDebugTrace = false;
+        isStackTrace = false;
+        isQueueTrace = false;
+        sampleSelect.hidden = false;
+        sampleSelect.value = "binary-search";
+        sourceCode = sampleCode;
+        sourceStartLine = 1;
+        activeSourceLine = null;
+        document.querySelector(".language").value = "JavaScript";
+
+        let low = 0;
+        let high = values.length - 1;
+        while (low <= high) {
+          const mid = Math.floor((low + high) / 2);
+          const value = values[mid];
+          let title;
+          let text;
+          let result;
+          if (value === target) {
+            title = "Found " + target + " at index " + mid;
+            text = "The middle value matches the target. Binary search is complete.";
+            result = "found";
+          } else if (value < target) {
+            title = value + " is less than " + target;
+            text = "Discard indices " + low + "–" + mid + " and search the right half.";
+            result = "search right";
+          } else {
+            title = value + " is greater than " + target;
+            text = "Discard indices " + mid + "–" + high + " and search the left half.";
+            result = "search left";
+          }
+          frames.push({
+            values: [...values],
+            markers: [
+              { index: low, label: "L" },
+              { index: mid, label: "M" },
+              { index: high, label: "H" },
+            ],
+            range: [low, high],
+            title,
+            text,
+            variables: { low, high, mid, value, target, result },
+            arrayTitle: "Binary search for " + target,
+            complexity: ["O(log n)", "O(log n)", "O(1)"],
+          });
+          traceLabels.push([
+            "Compare middle value " + value,
+            value === target
+              ? "Found target at index " + mid
+              : value < target
+                ? value + " < " + target + " · search right"
+                : value + " > " + target + " · search left",
+          ]);
+          if (value === target) break;
+          if (value < target) low = mid + 1;
+          else high = mid - 1;
+        }
+
+        current = 0;
+        renderSource();
+        render();
+        status.textContent = statusMessage;
+      }
+
+      function loadQueueSample(statusMessage) {
+        frames = [];
+        traceLabels = [];
+        isDebugTrace = false;
+        isStackTrace = false;
+        isQueueTrace = true;
+        sampleSelect.hidden = false;
+        sampleSelect.value = "queue";
+        sourceCode = queueSampleCode;
+        sourceStartLine = 1;
+        activeSourceLine = null;
+        document.querySelector(".language").value = "JavaScript";
+
+        const queue = [];
+        const capture = (operation, title, text, line) => {
+          const values = [...queue];
+          const frame = {
+            values,
+            markers: currentQueueMarkers(values),
+            title,
+            text,
+            sourceLine: line,
+            variables: {
+              operation,
+              front: values.length ? values[0] : "empty",
+              rear: values.length ? values[values.length - 1] : "empty",
+              size: values.length,
+            },
+            arrayTitle: "Queue · front → rear",
+            complexity: ["O(n)", "O(n)", "O(n)"],
+          };
+          frames.push(frame);
+          traceLabels.push([title, text]);
+        };
+
+        capture("Initialize", "Create an empty queue", "A queue processes items in first-in, first-out (FIFO) order.", 1);
+        [
+          { type: "enqueue", value: 10, line: 3 },
+          { type: "enqueue", value: 20, line: 4 },
+          { type: "enqueue", value: 30, line: 5 },
+          { type: "dequeue", line: 6 },
+          { type: "enqueue", value: 40, line: 7 },
+          { type: "dequeue", line: 8 },
+          { type: "dequeue", line: 9 },
+          { type: "dequeue", line: 10 },
+        ].forEach((operation) => {
+          if (operation.type === "enqueue") {
+            queue.push(operation.value);
+            capture(
+              "Enqueue " + operation.value,
+              "Enqueue " + operation.value + " at the rear",
+              "New items join the rear; the front stays " + queue[0] + ".",
+              operation.line,
+            );
+          } else {
+            const removed = queue.shift();
+            capture(
+              "Dequeue " + removed,
+              "Dequeue " + removed + " from the front",
+              "Remove the oldest item first. " +
+                (queue.length ? queue[0] + " is now at the front." : "The queue is now empty."),
+              operation.line,
+            );
+          }
+        });
+
+        current = 0;
+        renderSource();
+        render();
+        status.textContent = statusMessage;
+      }
 
       function renderSource() {
         const code = document.getElementById("source-code");
@@ -581,7 +779,12 @@
         }
         document.querySelector(".app").classList.remove("no-debug");
         const frame = frames[current];
+        if (!isDebugTrace) {
+          activeSourceLine = frame.sourceLine ?? null;
+          renderSource();
+        }
         row.classList.toggle("stack-mode", isStackTrace);
+        row.classList.toggle("queue-mode", isQueueTrace);
         const existing = new Map(Array.from(row.children).map((node) => [node.dataset.key, node]));
         const previousPositions = new Map();
         existing.forEach((node, key) => {
@@ -607,11 +810,19 @@
             label.className = "index-label";
             wrap.append(cell, label);
           }
-          const isActive = isStackTrace ? index === 0 : index === frame.i || index === frame.j;
+          const markers = Array.isArray(frame.markers)
+            ? frame.markers.filter((marker) => marker.index === index)
+            : [];
+          wrap.classList.toggle("queue-entering", isQueueTrace && isNew);
+          const isActive = isStackTrace
+            ? index === 0
+            : markers.length > 0 || index === frame.i || index === frame.j;
           wrap.classList.toggle("active", isActive);
-          wrap.classList.toggle("pointer-i", !isStackTrace && index === frame.i);
-          wrap.classList.toggle("pointer-j", !isStackTrace && index === frame.j);
-          wrap.classList.toggle("sorted", !isStackTrace && frame.done.includes(index));
+          wrap.classList.toggle("pointer-i", !isStackTrace && markers.length === 0 && index === frame.i);
+          wrap.classList.toggle("pointer-j", !isStackTrace && markers.length === 0 && index === frame.j);
+          wrap.classList.toggle("discarded", Array.isArray(frame.range) &&
+            (index < frame.range[0] || index > frame.range[1]));
+          wrap.classList.toggle("sorted", !isStackTrace && Array.isArray(frame.done) && frame.done.includes(index));
           let pointer = wrap.querySelector(".pointer");
           if (pointer && !isActive) pointer.remove();
           if (isActive && !pointer) {
@@ -619,8 +830,19 @@
             wrap.prepend(pointer);
           }
           if (pointer) {
-            pointer.className = !isStackTrace && index === frame.j ? "pointer secondary" : "pointer";
-            pointer.textContent = isStackTrace ? "TOP" : index === frame.j ? "j" : "i";
+            pointer.className = !isStackTrace && markers.some((marker) => marker.label === "M")
+              ? "pointer secondary"
+              : !isStackTrace && markers.some((marker) => marker.label === "H")
+                ? "pointer high"
+                : !isStackTrace && markers.some((marker) => marker.label === "R") &&
+                  !markers.some((marker) => marker.label === "F")
+                  ? "pointer secondary"
+                : "pointer";
+            pointer.textContent = isStackTrace
+              ? "TOP"
+              : markers.length
+                ? markers.map((marker) => marker.label).join("/")
+                : index === frame.j ? "j" : "i";
           }
           wrap.querySelector(".cell").textContent = value;
           const label = wrap.querySelector(".index-label");
@@ -634,6 +856,12 @@
         Array.from(row.children).forEach((node) => {
           if (!retainedNodes.has(node)) node.remove();
         });
+        if (isQueueTrace && frame.values.length === 0) {
+          const empty = document.createElement("span");
+          empty.className = "queue-empty";
+          empty.textContent = "empty";
+          row.append(empty);
+        }
         const moves = nextNodes
           .filter(({ key, isNew }) => !isNew && previousPositions.has(key))
           .map(({ key, node }) => {
@@ -700,18 +928,40 @@
         document.getElementById("explanation-text").innerHTML = frame.text;
         document.getElementById("array-title").textContent = isStackTrace
           ? frame.values.length ? "C++ std::stack · top: " + frame.values[0] : "C++ std::stack · empty"
-          : isDebugTrace
-            ? "Live debugger snapshot · " + (frame.sourceName ?? "paused")
-            : "Compare adjacent values and move the larger value right";
+          : isQueueTrace && isDebugTrace
+            ? frame.values.length
+              ? "C++ std::queue · front: " + frame.values[0]
+              : "C++ std::queue · empty"
+            : isDebugTrace
+              ? "Live debugger snapshot · " + (frame.sourceName ?? "paused")
+              : frame.arrayTitle ?? "Binary search";
+        if (Array.isArray(frame.complexity)) {
+          document.querySelectorAll(".complexity-row code").forEach((item, index) => {
+            item.textContent = frame.complexity[index] ?? "";
+          });
+        }
+        const structureLabel = isStackTrace ? "Stack" : isQueueTrace ? "Queue" : "Array";
         document.querySelector(".view-caption").textContent = isDebugTrace
-          ? (isStackTrace ? "Stack · " : "") + frame.variableName + " · " + frame.values.length + " items"
-          : "Array · 6 items";
-        document.querySelector(".breadcrumb strong").textContent = isStackTrace ? "C++ Stack" : "Bubble sort";
+          ? structureLabel + " · " + frame.variableName + " · " + frame.values.length + " items"
+          : structureLabel + " · " + frame.values.length + " items";
+        document.querySelector(".breadcrumb strong").textContent = isStackTrace
+          ? "C++ Stack"
+          : isQueueTrace
+            ? isDebugTrace ? frame.variableName : "Queue"
+            : isDebugTrace ? frame.variableName : "Binary search";
         document.getElementById("visualization-canvas").setAttribute(
           "aria-label",
-          isStackTrace ? "Stack visualization" : "Array visualization",
+          isStackTrace ? "Stack visualization" : isQueueTrace ? "Queue visualization" : "Array visualization",
         );
-        document.querySelector(".explanation-icon").textContent = isStackTrace ? "↓" : "↔";
+        document.querySelector(".explanation-icon").textContent = isStackTrace || isQueueTrace ? "↓" : "↔";
+        const legend = isQueueTrace
+          ? ["Front", "Waiting items", "Rear"]
+          : isStackTrace
+            ? ["Top", "Stack items", "Bottom"]
+            : ["Low bound", "Middle value", "High bound"];
+        document.querySelectorAll(".legend-text").forEach((item, index) => {
+          item.textContent = legend[index];
+        });
         document.getElementById("restart").disabled = false;
         document.getElementById("previous").disabled = current === 0;
         playButton.disabled = false;
@@ -774,6 +1024,26 @@
         return "Stack updated";
       }
 
+      function queueOperation(previous, next) {
+        if (!previous) return "Queue snapshot";
+        if (next.length === previous.length + 1 &&
+            JSON.stringify(next.slice(0, -1)) === JSON.stringify(previous)) {
+          return "Enqueue " + next[next.length - 1];
+        }
+        if (previous.length === next.length + 1 &&
+            JSON.stringify(previous.slice(1)) === JSON.stringify(next)) {
+          return "Dequeue " + previous[0];
+        }
+        return "Queue updated";
+      }
+
+      function currentQueueMarkers(values) {
+        return values.map((value, index) => ({
+          index,
+          label: values.length === 1 ? "F/R" : index === 0 ? "F" : index === values.length - 1 ? "R" : "",
+        })).filter((marker) => marker.label);
+      }
+
       function activateStructure(id) {
         const structure = latestStructures.get(id);
         const history = structureHistories.get(id);
@@ -781,14 +1051,17 @@
         selectedStructureId = id;
         isDebugTrace = true;
         isStackTrace = structure.kind === "stack";
+        isQueueTrace = structure.kind === "queue";
+        sampleSelect.hidden = true;
         frames = history.frames;
         traceLabels = history.traceLabels;
         current = frames.length - 1;
         activeSourceLine = Number.isInteger(structure.line) ? structure.line : null;
         renderSource();
         render();
+        const itemCount = structure.values.length + (structure.values.length === 1 ? " item" : " items");
         status.textContent = "Debugger paused · " + structure.variableName +
-          " (" + structure.values.length + (isStackTrace ? " stack items)" : " items)");
+          " (" + itemCount + (isStackTrace ? " · stack" : isQueueTrace ? " · queue" : "") + ")";
       }
 
       function receiveStructures(snapshot) {
@@ -806,17 +1079,25 @@
           const previous = history.frames[history.frames.length - 1];
           const operation = structure.kind === "stack"
             ? stackOperation(previous?.values, structure.values)
-            : "Array snapshot";
+            : structure.kind === "queue"
+              ? queueOperation(previous?.values, structure.values)
+              : "Array snapshot";
           const frame = {
             values: structure.values,
+            markers: structure.kind === "queue" ? currentQueueMarkers(structure.values) : undefined,
             i: Number.isInteger(structure.variables?.i) ? structure.variables.i : null,
             j: Number.isInteger(structure.variables?.j) ? structure.variables.j : null,
-            title: structure.kind === "stack" ? operation :
+            title: structure.kind === "stack" || structure.kind === "queue" ? operation :
               "Paused at " + structure.sourceName + (structure.line ? ":" + structure.line : ""),
             text: structure.kind === "stack"
               ? structure.values.length
                 ? "Live C++ stack snapshot. The top element is " + structure.values[0] + "."
                 : "Live C++ stack snapshot. The stack is empty."
+              : structure.kind === "queue"
+                ? structure.values.length
+                  ? "Live C++ queue snapshot. Front: " + structure.values[0] +
+                    "; rear: " + structure.values[structure.values.length - 1] + "."
+                  : "Live C++ queue snapshot. The queue is empty."
               : "Live debugger values. Use the step controls to advance execution; the array updates each time it pauses.",
             swapped: false,
             done: [],
@@ -834,6 +1115,10 @@
                 ? structure.values.length
                   ? "Top → bottom: " + structure.values.join(", ")
                   : "Stack is empty"
+                : structure.kind === "queue"
+                  ? structure.values.length
+                    ? "Front → rear: " + structure.values.join(", ")
+                    : "Queue is empty"
                 : structure.variableName + " = [" + structure.values.join(", ") + "]"
             ]);
             if (history.frames.length > 200) {
@@ -854,7 +1139,9 @@
         latestStructures.forEach((structure, id) => {
           const option = document.createElement("option");
           option.value = id;
-          option.textContent = (structure.kind === "stack" ? "Stack · " : "Array · ") +
+          option.textContent = (structure.kind === "stack"
+            ? "Stack · "
+            : structure.kind === "queue" ? "Queue · " : "Array · ") +
             structure.variableName + " (" + structure.values.length + ")";
           structureSelect.append(option);
         });
@@ -869,6 +1156,23 @@
         pause();
         activateStructure(structureSelect.value);
       });
+
+      sampleSelect.addEventListener("change", () => {
+        pause();
+        if (sampleSelect.value === "queue") {
+          loadQueueSample("Ready to play · queue sample");
+        } else {
+          loadSample("Ready to play · binary search sample");
+        }
+      });
+
+      function loadSelectedSample(statusMessage) {
+        if (sampleSelect.value === "queue") {
+          loadQueueSample(statusMessage);
+        } else {
+          loadSample(statusMessage);
+        }
+      }
 
       document.getElementById("previous").addEventListener("click", () => {
         pause();
@@ -916,11 +1220,7 @@
               structureHistories.clear();
               latestStructures.clear();
               selectedStructureId = null;
-              frames = [];
-              traceLabels = [];
-              isDebugTrace = false;
-              isStackTrace = false;
-              renderEmpty(event.data.status);
+              loadSelectedSample("Sample animation · " + event.data.status);
             } else {
               status.textContent = event.data.status;
             }
@@ -938,7 +1238,7 @@
         });
       }
       renderSource();
-      renderEmpty("No debugging detected");
+      loadSample("Ready to play · sample");
     </script>
   </body>
 </html>

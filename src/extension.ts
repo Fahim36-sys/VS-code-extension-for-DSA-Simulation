@@ -108,10 +108,12 @@ async function sendCurrentDebugSnapshot(session: vscode.DebugSession): Promise<v
   try {
     const snapshot = await readDebugSnapshot(session);
     if (snapshot) {
-      if (snapshot.kind === "unsupportedStack") {
+      if (snapshot.kind !== "snapshot") {
         await panel?.webview.postMessage({
           type: "debugStatus",
-          status: "C++ stack detected, but this debugger does not expose its elements",
+          status: snapshot.kind === "unsupportedStack"
+            ? "C++ stack detected, but this debugger does not expose its elements"
+            : "C++ queue detected, but this debugger does not expose its elements",
           empty: true,
         });
         return;
@@ -124,7 +126,7 @@ async function sendCurrentDebugSnapshot(session: vscode.DebugSession): Promise<v
     } else {
       await panel?.webview.postMessage({
         type: "debugStatus",
-        status: "No watchable arrays or stacks detected",
+        status: "No watchable arrays, stacks, or queues detected",
         empty: true,
       });
     }
@@ -141,7 +143,7 @@ async function sendCurrentDebugSnapshot(session: vscode.DebugSession): Promise<v
 
 async function readDebugSnapshot(
   session: vscode.DebugSession,
-): Promise<StructuresSnapshot | UnsupportedStackSnapshot | undefined> {
+): Promise<StructuresSnapshot | UnsupportedStructureSnapshot | undefined> {
   const threadsResponse = asRecord(await session.customRequest("threads"));
   const threads = asRecordArray(threadsResponse?.threads);
   const thread = threads.find((item) => item.id === activeThreadId) ?? threads[0];
@@ -174,6 +176,7 @@ async function readDebugSnapshot(
   const line = typeof frame.line === "number" ? frame.line : undefined;
   const structures: DataStructureSnapshot[] = [];
   let unsupportedStack = false;
+  let unsupportedQueue = false;
 
   for (const variable of variables) {
     if (typeof variable.name !== "string" || typeof variable.value !== "string") continue;
@@ -204,9 +207,31 @@ async function readDebugSnapshot(
   }
 
   for (const variable of variables) {
+    if (typeof variable.name !== "string" ||
+        typeof variable.type !== "string" ||
+        !/\bqueue\s*</i.test(variable.type) ||
+        typeof variable.variablesReference !== "number" ||
+        variable.variablesReference <= 0) continue;
+
+    const values = await readQueueValues(session, variable.variablesReference);
+    if (!values) {
+      unsupportedQueue = true;
+      continue;
+    }
+    structures.push({
+      kind: "queue",
+      values,
+      variableName: variable.name,
+      variables: scalars,
+      sourceName,
+      line,
+    });
+  }
+
+  for (const variable of variables) {
     if (typeof variable.name !== "string" || typeof variable.variablesReference !== "number" ||
         variable.variablesReference <= 0 ||
-        (typeof variable.type === "string" && /\bstack\s*</i.test(variable.type))) continue;
+        (typeof variable.type === "string" && /\b(?:stack|queue)\s*</i.test(variable.type))) continue;
     const childrenResponse = asRecord(await session.customRequest("variables", {
       variablesReference: variable.variablesReference,
       start: 0,
@@ -235,6 +260,7 @@ async function readDebugSnapshot(
   if (structures.length > 0) {
     return { kind: "snapshot", structures, threadId: thread.id };
   }
+  if (unsupportedQueue) return { kind: "unsupportedQueue" };
   return unsupportedStack ? { kind: "unsupportedStack" } : undefined;
 }
 
@@ -252,18 +278,36 @@ async function readStackValues(
     typeof child.variablesReference === "number" &&
     child.variablesReference > 0);
   if (!container || typeof container.variablesReference !== "number") return undefined;
-  return readContainerValues(session, container.variablesReference, 0);
+  return readContainerValues(session, container.variablesReference, 0, true);
+}
+
+async function readQueueValues(
+  session: vscode.DebugSession,
+  queueReference: number,
+): Promise<number[] | undefined> {
+  const children = await readVariables(session, queueReference);
+  const directValues = indexedNumericValues(children);
+  if (directValues.length > 0) return directValues;
+
+  const container = children.find((child) =>
+    typeof child.name === "string" &&
+    /^(?:c|_M_c|_My_container|__c|_Container|_M_impl)$/i.test(child.name) &&
+    typeof child.variablesReference === "number" &&
+    child.variablesReference > 0);
+  if (!container || typeof container.variablesReference !== "number") return undefined;
+  return readContainerValues(session, container.variablesReference, 0, false);
 }
 
 async function readContainerValues(
   session: vscode.DebugSession,
   reference: number,
   depth: number,
+  reverseValues: boolean,
 ): Promise<number[] | undefined> {
   if (depth > 3) return undefined;
   const children = await readVariables(session, reference);
   const indexedValues = indexedNumericValues(children);
-  if (indexedValues.length > 0) return indexedValues.reverse();
+  if (indexedValues.length > 0) return reverseValues ? indexedValues.reverse() : indexedValues;
   if (children.length === 0) return [];
 
   for (const child of children) {
@@ -271,7 +315,12 @@ async function readContainerValues(
         !/^(?:c|_M_c|_My_container|__c|_Container|_M_impl)$/i.test(child.name) ||
         typeof child.variablesReference !== "number" ||
         child.variablesReference <= 0) continue;
-    const values = await readContainerValues(session, child.variablesReference, depth + 1);
+    const values = await readContainerValues(
+      session,
+      child.variablesReference,
+      depth + 1,
+      reverseValues,
+    );
     if (values) return values;
   }
   return undefined;
@@ -349,7 +398,7 @@ function getWebviewContent(extensionPath: string): string {
 }
 
 interface DataStructureSnapshot {
-  kind: "array" | "stack";
+  kind: "array" | "stack" | "queue";
   values: number[];
   variableName: string;
   variables: Record<string, number | string>;
@@ -363,8 +412,8 @@ interface StructuresSnapshot {
   threadId: number;
 }
 
-interface UnsupportedStackSnapshot {
-  kind: "unsupportedStack";
+interface UnsupportedStructureSnapshot {
+  kind: "unsupportedStack" | "unsupportedQueue";
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
