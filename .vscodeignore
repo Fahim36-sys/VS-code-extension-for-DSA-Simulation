@@ -2,3 +2,6 @@
 .gitignore
 src/**
 tsconfig.json
+*.cpp
+*.exe
+*.vsix

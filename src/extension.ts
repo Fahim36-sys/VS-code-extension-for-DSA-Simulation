@@ -35,9 +35,12 @@ export function activate(context: vscode.ExtensionContext): void {
       "dataStructureAnimator.visualizer",
       "Data Structure Animator",
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false },
-      { enableScripts: true, localResourceRoots: [] },
+      {
+        enableScripts: true,
+        localResourceRoots: [vscode.Uri.file(path.join(context.extensionPath, "media"))],
+      },
     );
-    panel.webview.html = getWebviewContent(context.extensionPath);
+    panel.webview.html = getWebviewContent(panel.webview, context.extensionPath);
     panel.webview.onDidReceiveMessage((message: unknown) => {
       if (asRecord(message)?.type === "ready") {
         void panel?.webview.postMessage({
@@ -391,10 +394,22 @@ function getDisplayLanguage(languageId: string): string {
   }
 }
 
-function getWebviewContent(extensionPath: string): string {
-  const htmlPath = path.join(extensionPath, "media", "visualizer.html");
+function getWebviewContent(webview: vscode.Webview, extensionPath: string): string {
+  const mediaPath = path.join(extensionPath, "media");
+  const htmlPath = path.join(mediaPath, "visualizer.html");
   const nonce = randomBytes(16).toString("base64");
-  return fs.readFileSync(htmlPath, "utf8").replaceAll("__NONCE__", nonce);
+  const designCssUri = webview.asWebviewUri(
+    vscode.Uri.file(path.join(mediaPath, "design.css")),
+  ).toString();
+  const functionalityJsUri = webview.asWebviewUri(
+    vscode.Uri.file(path.join(mediaPath, "functionality.js")),
+  ).toString();
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}' ${webview.cspSource}; style-src 'unsafe-inline' ${webview.cspSource};">`;
+  return fs.readFileSync(htmlPath, "utf8")
+    .replace("<!-- WEBVIEW_CSP -->", cspMeta)
+    .replaceAll("__NONCE__", nonce)
+    .replaceAll('href="design.css"', `href="${designCssUri}"`)
+    .replaceAll('src="functionality.js"', `src="${functionalityJsUri}"`);
 }
 
 interface DataStructureSnapshot {
