@@ -36,5 +36,4 @@ The extension does not execute selected code. Runtime visualization currently
 depends on the debug adapter exposing indexed numeric array elements or the
 underlying indexed container of a C++ `std::stack` or `std::queue` in the
 current frame's Locals scope.
-=======
 >>>>>>> dbc1fec3261fab259191399ed1bf5a82758693b6
