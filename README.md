@@ -1,7 +1,7 @@
 # Data Structure Animator
 
 ## Planned and developed by Fahim Hasnat
-### Extension is under development, release date expected Spring 2027
+### Extension is under development, release date at VS Code extension marketplace expected Spring 2027
 The extension opens the visualizer in a separate editor tab beside the current
 editor. To try it in VS Code:
 
