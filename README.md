@@ -1,4 +1,4 @@
-# Data Structure Animator
+# Data Simulation viewer
 
 ## Planned and developed by Fahim Hasnat
 ### Extension is under development, release date at VS Code extension marketplace expected Spring 2027
