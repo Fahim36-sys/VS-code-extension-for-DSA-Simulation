@@ -12,6 +12,20 @@
         "${workspaceFolder}/out/**/*.js"
       ],
       "preLaunchTask": "npm: compile"
+    },
+    {
+      "name": "Debug BinSearch",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}\\BinSearch.exe",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "D:\\msys64\\mingw64\\bin\\gdb.exe",
+      "preLaunchTask": "C/C++: Build BinSearch"
     }
   ]
 }

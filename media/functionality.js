@@ -6,6 +6,11 @@
       const status = document.getElementById("status");
       const structureSelect = document.getElementById("structure-select");
       const linkedListSelect = document.getElementById("linked-list-select");
+      const treeDemoButton = document.getElementById("tree-demo");
+      const treeSelect = document.getElementById("tree-select");
+      const treeTraversalSelect = document.getElementById("tree-traversal-select");
+      const treeView = document.getElementById("tree-view");
+      const treeSelection = document.getElementById("tree-selection");
       const structureHistories = new Map();
       const latestStructures = new Map();
       let selectedStructureId = null;
@@ -17,6 +22,9 @@
       let isStackTrace = false;
       let isQueueTrace = false;
       let isLinkedListTrace = false;
+      let isTreeTrace = false;
+      let treeModel = null;
+      let treeSelectionInitialized = false;
       let isPlaying = false;
       let vscodeApi = null;
       let sourceCode = "";
@@ -34,8 +42,7 @@
           code.append(line);
         });
       }
-
-      function renderEmpty(message) {
+      function renderEmpty(message){
         document.querySelector(".app").classList.add("no-debug");
         document.getElementById("no-debug-state").textContent = message;
         status.textContent = message;
@@ -44,6 +51,11 @@
         structureSelect.replaceChildren();
         structureSelect.hidden = true;
         linkedListSelect.hidden = true;
+        treeSelect.hidden = true;
+        treeTraversalSelect.hidden = true;
+        treeView.hidden = true;
+        treeSelection.hidden = true;
+        row.hidden = false;
         document.getElementById("step-count").textContent = "";
         document.getElementById("progress-label").textContent = "";
         progress.value = 0;
@@ -53,7 +65,6 @@
         playButton.disabled = true;
         document.getElementById("next").disabled = true;
       }
-
       function render() {
         if (!frames.length) {
           renderEmpty(status.textContent || "No debugging detected");
@@ -65,6 +76,14 @@
           activeSourceLine = frame.sourceLine ?? null;
           renderSource();
         }
+        treeSelect.hidden = !isTreeTrace;
+        treeTraversalSelect.hidden = !isTreeTrace;
+        linkedListSelect.hidden = isTreeTrace || !isLinkedListTrace;
+        row.hidden = isTreeTrace;
+        treeView.hidden = !isTreeTrace;
+        treeSelection.hidden = !isTreeTrace;
+        if (isTreeTrace) renderTree(frame);
+        else {
         row.classList.toggle("stack-mode", isStackTrace);
         row.classList.toggle("queue-mode", isQueueTrace);
         row.classList.toggle("linked-list-mode", isLinkedListTrace);
@@ -218,6 +237,7 @@
             });
           });
         }
+        }
 
         traceList.replaceChildren();
         traceLabels.forEach(([label, detail], index) => {
@@ -262,6 +282,8 @@
           ? frame.values.length
             ? linkedListSelect.selectedOptions[0].textContent + " · head: " + frame.values[0]
             : linkedListSelect.selectedOptions[0].textContent + " · empty"
+          : isTreeTrace
+            ? treeModel.label + " · " + treeTraversalSelect.selectedOptions[0].textContent
           : isStackTrace
           ? frame.values.length ? "C++ std::stack · top: " + frame.values[0] : "C++ std::stack · empty"
           : isQueueTrace && isDebugTrace
@@ -278,12 +300,15 @@
         }
         const structureLabel = isLinkedListTrace
           ? linkedListSelect.selectedOptions[0].textContent
+          : isTreeTrace ? treeModel.label
           : isStackTrace ? "Stack" : isQueueTrace ? "Queue" : "Array";
         document.querySelector(".view-caption").textContent = isDebugTrace
           ? structureLabel + " · " + frame.variableName + " · " + frame.values.length + " items"
-          : structureLabel + " · " + frame.values.length + " items";
+          : structureLabel + " · " + frame.values.length + (isTreeTrace ? " nodes" : " items");
         document.querySelector(".breadcrumb strong").textContent = isLinkedListTrace
           ? linkedListSelect.selectedOptions[0].textContent
+          : isTreeTrace
+            ? treeTraversalSelect.selectedOptions[0].textContent + " traversal"
           : isStackTrace
           ? "C++ Stack"
           : isQueueTrace
@@ -293,16 +318,19 @@
           "aria-label",
           isLinkedListTrace
             ? linkedListSelect.selectedOptions[0].textContent + " visualization"
+            : isTreeTrace ? treeModel.label + " " + treeTraversalSelect.value + " visualization"
             : isStackTrace ? "Stack visualization" : isQueueTrace ? "Queue visualization" : "Array visualization",
         );
         document.querySelector(".explanation-icon").textContent =
-          isLinkedListTrace ? "→" : isStackTrace || isQueueTrace ? "↓" : "↔";
+          isTreeTrace ? "⌄" : isLinkedListTrace ? "→" : isStackTrace || isQueueTrace ? "↓" : "↔";
         const iterationMarkers = ["i", "j", "k"].map((name) => ({
           name,
           index: Number.isInteger(frame[name]) ? frame[name] : undefined,
         }));
         const hasIterationMarkers = iterationMarkers.some((marker) => marker.index !== undefined);
-        const legend = isLinkedListTrace
+        const legend = isTreeTrace
+          ? ["Current node", "Visited node", "Unvisited node"]
+          : isLinkedListTrace
           ? linkedListSelect.value === "circular-doubly"
             ? ["Head ↔ first node", "Previous and next pointers", "Tail ↔ head"]
             : linkedListSelect.value === "circular-singly"
@@ -336,6 +364,215 @@
         document.getElementById("next").disabled = isDebugTrace ? isPlaying : current === frames.length - 1;
       }
 
+      function renderTree(frame) {
+        const svgNamespace = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNamespace, "svg");
+        const positions = new Map();
+        const leaves = new Map();
+        const width = 760;
+        const radius = 22;
+        let maxDepth = 0;
+        function treeChildren(node) {
+          return node.children.filter(Boolean);
+        }
+        function countLeaves(node) {
+          maxDepth = Math.max(maxDepth, node.depth ?? 0);
+          const children = treeChildren(node);
+          if (!children.length) {
+            leaves.set(node.id, 1);
+            return 1;
+          }
+          const count = children.reduce((sum, child) => sum + countLeaves(child), 0);
+          leaves.set(node.id, count);
+          return count;
+        }
+        function place(node, left, right, depth) {
+          node.depth = depth;
+          maxDepth = Math.max(maxDepth, depth);
+          const x = (left + right) / 2;
+          const y = 44 + depth * 82;
+          positions.set(node.id, { x, y });
+          const children = treeChildren(node);
+          if (children.length === 1) {
+            const child = children[0];
+            const childRange = node.children.indexOf(child) === 0 ? [left, x] : [x, right];
+            place(child, childRange[0], childRange[1], depth + 1);
+            return;
+          }
+          let cursor = left;
+          const totalLeaves = leaves.get(node.id);
+          children.forEach((child) => {
+            const childRight = cursor + (right - left) * leaves.get(child.id) / totalLeaves;
+            place(child, cursor, childRight, depth + 1);
+            cursor = childRight;
+          });
+        }
+        countLeaves(treeModel.root);
+        place(treeModel.root, 32, width - 32, 0);
+        svg.setAttribute("class", "tree-svg");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + (maxDepth * 82 + 90));
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", treeModel.label + " tree");
+
+        treeModel.nodes.forEach((node) => {
+          const parentPosition = positions.get(node.id);
+          treeChildren(node).forEach((child) => {
+            const childPosition = positions.get(child.id);
+            const edge = document.createElementNS(svgNamespace, "line");
+            edge.setAttribute("class", "tree-edge");
+            edge.setAttribute("x1", parentPosition.x);
+            edge.setAttribute("y1", parentPosition.y + radius);
+            edge.setAttribute("x2", childPosition.x);
+            edge.setAttribute("y2", childPosition.y - radius);
+            svg.append(edge);
+          });
+        });
+        treeModel.nodes.forEach((node) => {
+          const position = positions.get(node.id);
+          const group = document.createElementNS(svgNamespace, "g");
+          group.dataset.nodeId = node.id;
+          group.setAttribute(
+            "class",
+            "tree-node" + (frame.activeNode === node.id
+              ? " current"
+              : frame.visited.includes(node.id) ? " visited" : ""),
+          );
+          group.setAttribute("transform", "translate(" + position.x + " " + position.y + ")");
+          const circle = document.createElementNS(svgNamespace, "circle");
+          circle.setAttribute("r", radius);
+          const text = document.createElementNS(svgNamespace, "text");
+          text.textContent = String(node.value);
+          group.append(circle, text);
+          svg.append(group);
+        });
+        treeView.replaceChildren(svg);
+        const activeNode = svg.querySelector('[data-node-id="' + frame.activeNode + '"]');
+        if (activeNode) {
+          const nodePosition = activeNode.getBoundingClientRect();
+          const viewPosition = treeView.parentElement.getBoundingClientRect();
+          if (!treeSelectionInitialized) {
+            treeSelection.style.transition = "none";
+          }
+          treeSelection.style.left = nodePosition.left + nodePosition.width / 2 - viewPosition.left + "px";
+          treeSelection.style.top = nodePosition.top + nodePosition.height / 2 - viewPosition.top + "px";
+          treeSelection.hidden = false;
+          if (!treeSelectionInitialized) {
+            treeSelectionInitialized = true;
+            requestAnimationFrame(() => { treeSelection.style.transition = ""; });
+          }
+        }
+      }
+
+      function createTreeNode(value, id) {
+        return { value, id, children: [] };
+      }
+
+      function makeLevelTree(values, arity) {
+        const nodes = values.map((value, index) => createTreeNode(value, "node-" + index));
+        nodes.forEach((node, index) => {
+          const firstChild = index * arity + 1;
+          node.children = nodes.slice(firstChild, firstChild + arity);
+        });
+        return { root: nodes[0], nodes };
+      }
+
+      function makeBinarySearchTree(values) {
+        const nodes = [];
+        let root = null;
+        values.forEach((value, index) => {
+          const node = createTreeNode(value, "node-" + index);
+          nodes.push(node);
+          if (!root) {
+            root = node;
+            return;
+          }
+          let parent = root;
+          while (true) {
+            const side = value < parent.value ? 0 : 1;
+            if (!parent.children[side]) {
+              parent.children[side] = node;
+
+              break;
+            }
+            parent = parent.children[side];
+          }
+        });
+        return { root, nodes };
+      }
+
+      function makeTree(mode) {
+        switch (mode) {
+          case "full":
+            return { ...makeLevelTree([8, 4, 12, 2, 6, 10, 14], 2), label: "Full binary tree" };
+          case "complete":
+            return { ...makeLevelTree([8, 4, 12, 2, 6, 10, 14, 1, 3], 2), label: "Complete binary tree" };
+          case "binary":
+            return { ...makeLevelTree([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 2), label: "2-ary tree" };
+          case "ternary":
+            return { ...makeLevelTree([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], 3), label: "3-ary tree" };
+          default:
+            return {
+              ...makeBinarySearchTree([8, 4, 12, 2, 6, 10, 14]),
+              label: "Binary search tree",
+            };
+        }
+      }
+
+      function treeTraversal(node, order, result) {
+        const children = node.children.filter(Boolean);
+        if (order === "preorder") result.push(node);
+        if (order === "inorder") {
+          const firstChild = node.children[0];
+          if (firstChild) treeTraversal(firstChild, order, result);
+          result.push(node);
+          children.filter((child) => child !== firstChild)
+            .forEach((child) => treeTraversal(child, order, result));
+          return;
+        }
+        children.forEach((child) => treeTraversal(child, order, result));
+        if (order === "postorder") result.push(node);
+      }
+
+      function activateTreeDemo() {
+        pause();
+        isDebugTrace = false;
+        isStackTrace = false;
+        isQueueTrace = false;
+        isLinkedListTrace = false;
+        isTreeTrace = true;
+        row.className = "array-row";
+        linkedListSelect.hidden = true;
+        treeSelect.hidden = false;
+        treeTraversalSelect.hidden = false;
+        treeModel = makeTree(treeSelect.value);
+        const order = treeTraversalSelect.value;
+        const traversal = [];
+        treeTraversal(treeModel.root, order, traversal);
+        frames = traversal.map((node, index) => ({
+          values: treeModel.nodes.map((item) => item.value),
+          activeNode: node.id,
+          visited: traversal.slice(0, index).map((item) => item.id),
+          title: "Visit " + node.value,
+          text: order === "inorder" && treeModel.nodes.some((item) => item.children.length > 2)
+            ? "In a 3-ary tree, in-order visits the first child, the node, then the remaining children from left to right."
+            : "The " + order.replace("order", "-order") + " traversal visits node " + node.value + ".",
+          variables: {
+            tree: treeModel.label,
+            traversal: treeTraversalSelect.selectedOptions[0].textContent,
+            currentNode: node.value,
+            visited: index + 1 + " / " + traversal.length,
+          },
+        }));
+        traceLabels = frames.map((frame, index) => [
+          "Visit " + traversal[index].value,
+          (index + 1) + " of " + traversal.length + " nodes",
+        ]);
+        current = 0;
+        document.querySelector(".app").classList.remove("no-debug");
+        render();
+        status.textContent = "Ready to play";
+      }
+
       function pause() {
         if (timer !== null) {
           window.clearTimeout(timer);
@@ -350,6 +587,11 @@
 
       function advance() {
         if (current >= frames.length - 1) {
+          if (isTreeTrace) {
+            current = 0;
+            render();
+            return;
+          }
           pause();
           status.textContent = "Complete";
           return;
@@ -423,6 +665,10 @@
         isDebugTrace = true;
         isStackTrace = structure.kind === "stack";
         isQueueTrace = structure.kind === "queue";
+        isTreeTrace = false;
+        treeSelect.hidden = true;
+        treeTraversalSelect.hidden = true;
+        treeView.hidden = true;
         linkedListSelect.disabled = structure.kind !== "array";
         if (linkedListSelect.disabled) linkedListSelect.value = "array";
         linkedListSelect.hidden = structure.kind !== "array";
@@ -535,6 +781,9 @@
         isLinkedListTrace = linkedListSelect.value !== "array";
         render();
       });
+      treeDemoButton.addEventListener("click", activateTreeDemo);
+      treeSelect.addEventListener("change", activateTreeDemo);
+      treeTraversalSelect.addEventListener("change", activateTreeDemo);
 
       document.getElementById("previous").addEventListener("click", () => {
         pause();
@@ -592,6 +841,7 @@
               isStackTrace = false;
               isQueueTrace = false;
               isLinkedListTrace = false;
+              isTreeTrace = false;
               renderSource();
               renderEmpty(event.data.status);
             } else {
@@ -603,7 +853,24 @@
           sourceCode = event.data.code;
           sourceStartLine = event.data.startLine ?? 1;
           renderSource();
-          document.querySelector(".view-caption").textContent = event.data.language + " · source";
+          const detection = event.data.detection;
+          if (detection?.kind === "linked-list") {
+            linkedListSelect.value = detection.variant ?? "singly";
+            document.querySelector(".view-caption").textContent =
+              event.data.language + " · " + (detection.variant === "doubly"
+                ? "Doubly linked list"
+                : "Singly linked list") + " detected";
+          } else if (detection?.kind === "tree") {
+            treeSelect.value = "bst";
+            document.querySelector(".view-caption").textContent =
+              event.data.language + " · Tree detected";
+            activateTreeDemo();
+          } else if (detection?.kind === "graph") {
+            document.querySelector(".view-caption").textContent =
+              event.data.language + " · Graph detected";
+          } else {
+            document.querySelector(".view-caption").textContent = event.data.language + " · source";
+          }
           vscodeApi.setState({ code: event.data.code, language: event.data.language });
         });
       }

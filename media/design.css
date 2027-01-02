@@ -29,8 +29,7 @@
         min-height: 0;
         margin: 0;
         overflow: hidden;
-        background: var(--bg);
-        background-image: linear-gradient(135deg, #0b1422 0%, #080e19 55%, #10172a 100%);
+        background: var(--vscode-editor-background, var(--bg));
         color: var(--text);
         font-size: 13px;
       }
@@ -76,6 +75,21 @@
         border-radius: 5px;
         background: var(--panel-raised);
         color: var(--text);
+      }
+      .tree-select, .tree-traversal-select {
+        max-width: 175px;
+        padding: 6px 9px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--panel-raised);
+        color: var(--text);
+      }
+      .tree-demo-button {
+        padding: 6px 9px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        background: var(--panel-raised);
+        cursor: pointer;
       }
       .icon-button, .control-button {
         display: inline-grid;
@@ -199,6 +213,12 @@
         background-image: radial-gradient(#254054 0.65px, transparent .65px);
         background-size: 22px 22px;
       }
+      #visualization-canvas {
+        border: 0;
+        border-radius: 0;
+        background-color: var(--vscode-editor-background, var(--bg));
+        background-image: none;
+      }
       [hidden] { display: none !important; }
       .code-canvas {
         display: block;
@@ -229,6 +249,44 @@
       .array-view { position: relative; width: min(660px, 90%); padding: 25px 0; }
       .array-title { margin-bottom: 40px; color: var(--muted); font-size: 12px; text-align: center; }
       .array-row { display: flex; justify-content: center; gap: 10px; }
+      .tree-view {
+        width: min(760px, 100%);
+        max-height: min(65vh, 500px);
+        margin: 0 auto;
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      .tree-svg { display: block; width: 100%; height: auto; min-width: 460px; }
+      .tree-selection {
+        position: absolute;
+        z-index: 3;
+        width: 48px;
+        height: 48px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+        box-shadow: 0 0 14px #45e6d080, inset 0 0 8px #45e6d033;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
+        transition: left 460ms cubic-bezier(.2, .75, .25, 1),
+          top 460ms cubic-bezier(.2, .75, .25, 1);
+      }
+      .tree-edge { stroke: #527086; stroke-width: 2; }
+      .tree-node circle {
+        fill: #101f30;
+        stroke: #29475c;
+        stroke-width: 2;
+        transition: fill 180ms ease, stroke 180ms ease;
+      }
+      .tree-node text {
+        fill: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 14px;
+        text-anchor: middle;
+        dominant-baseline: central;
+        pointer-events: none;
+      }
+      .tree-node.visited circle { fill: #102c2d; stroke: #287759; }
+      .tree-node.current circle { fill: #123242; stroke: var(--accent); }
       .search-marker-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
       .search-marker {
         position: absolute;
@@ -475,6 +533,8 @@
       .app.no-debug .topbar #sample-select,
       .app.no-debug .topbar .structure-select,
       .app.no-debug .topbar .linked-list-select,
+      .app.no-debug .topbar .tree-select,
+      .app.no-debug .topbar .tree-traversal-select,
       .app.no-debug .topbar .help { display: none; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
@@ -497,6 +557,7 @@
         .app.no-debug { grid-template-rows: 48px minmax(0, 1fr) 0; }
         .topbar { gap: 10px; padding: 0 12px; }
         .brand-name, .separator, .breadcrumb, .help { display: none; }
+        .tree-select, .tree-traversal-select { max-width: 125px; }
         .workspace { grid-template-columns: 1fr; }
         .sidebar { display: none; }
         .main { grid-template-rows: 44px minmax(0, 1fr) auto auto; padding: 0 12px 10px; }
