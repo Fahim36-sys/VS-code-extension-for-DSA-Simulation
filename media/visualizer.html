@@ -23,6 +23,19 @@
           <option value="circular-singly">Circular singly linked list</option>
           <option value="circular-doubly">Circular doubly linked list</option>
         </select>
+        <button class="tree-demo-button" id="tree-demo" type="button">Tree demo</button>
+        <select class="tre3e-select" id="tree-select" aria-label="Select tree type" hidden>
+          <option value="bst">Binary search tree</option>
+          <option value="full">Full binary tree</option>
+          <option value="complete">Complete binary tree</option>
+          <option value="binary">2-ary tree</option>
+          <option value="ternary">3-ary tree</option>
+        </select>
+        <select class="tree-traversal-select" id="tree-traversal-select" aria-label="Select tree traversal" hidden>
+          <option value="preorder">Preorder</option>
+          <option value="inorder" selected>Inorder</option>
+          <option value="postorder">Postorder</option>
+        </select>
         <button class="icon-button help" type="button" aria-label="Help">?</button>
       </header>
 
@@ -44,9 +57,11 @@
             <div class="array-view">
               <div class="array-title" id="array-title">Search the sorted array for 9</div>
               <div class="array-row" id="array-row"></div>
+              <div class="tree-view" id="tree-view" hidden></div>
+              <span class="tree-selection" id="tree-selection" aria-hidden="true" hidden></span>
               <div class="search-marker-layer" id="search-marker-layer" aria-hidden="true"></div>
             </div>
-          </section>
+          </section> 
           <section class="canvas-legend" id="visualization-legend" aria-label="Visualization legend">
             <div class="inspector-label">Legend</div>
             <div class="canvas-legend-items">

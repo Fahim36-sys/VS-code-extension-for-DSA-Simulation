@@ -2,7 +2,7 @@
   "name": "data-structure-animator",
   "displayName": "DS Visuals",
   "description": "Visualize data structures and algorithms in a dedicated editor tab.",
-  "version": "0.0.7",
+  "version": "0.0.9",
   "publisher": "debug-animator",
   "engines": {
     "vscode": "^1.85.0"
